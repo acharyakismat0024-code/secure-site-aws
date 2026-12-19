@@ -26,3 +26,12 @@ variable "github_repo" {
     error_message = "github_repo must look like owner/name."
   }
 }
+
+variable "github_repo_ids" {
+  description = "GitHub's numeric IDs for the repo owner and the repo (owner.id and id from https://api.github.com/repos/OWNER/REPO). Leave null for repos whose tokens use the older repo:owner/name subject."
+  type = object({
+    owner = number
+    repo  = number
+  })
+  default = null
+}

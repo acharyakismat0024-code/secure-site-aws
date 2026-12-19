@@ -14,6 +14,17 @@ locals {
   environments   = local.github_enabled ? toset(["dev", "prod"]) : toset([])
   account_id     = data.aws_caller_identity.current.account_id
   oidc_host      = "token.actions.githubusercontent.com"
+
+  # The "sub" claim GitHub puts in each job's token. Newer repos include the
+  # numeric owner and repo IDs:  repo:<owner>@<id>/<repo>@<id>:environment:dev
+  # Pinning the IDs means a deleted and re-created repo with the same name
+  # can't use these roles.
+  repo       = var.github_repo == null ? "/" : var.github_repo
+  repo_parts = split("/", local.repo)
+  github_subject = (var.github_repo_ids == null
+    ? "repo:${local.repo}"
+    : "repo:${local.repo_parts[0]}@${var.github_repo_ids.owner}/${local.repo_parts[1]}@${var.github_repo_ids.repo}"
+  )
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -45,7 +56,7 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${var.github_repo}:pull_request"]
+      values   = ["${local.github_subject}:pull_request"]
     }
   }
 }
@@ -124,7 +135,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${var.github_repo}:environment:${each.key}"]
+      values   = ["${local.github_subject}:environment:${each.key}"]
     }
   }
 }

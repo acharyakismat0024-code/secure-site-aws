@@ -93,8 +93,11 @@ this repo and the right GitHub environment:
 ### One-time setup
 
 1. Create an empty GitHub repo and push this project to it.
-2. Put your repo name in `bootstrap/terraform.tfvars`
-   (`github_repo = "<your-user>/<repo>"`), then create the OIDC provider and roles:
+2. Put your repo in `bootstrap/terraform.tfvars`: `github_repo = "<your-user>/<repo>"`
+   and `github_repo_ids = { owner = <owner.id>, repo = <id> }`, both numbers from
+   `https://api.github.com/repos/<your-user>/<repo>`. GitHub puts these IDs in each
+   job's token, so a deleted and re-created repo with the same name can't deploy.
+   Then create the OIDC provider and roles:
    ```powershell
    cd bootstrap
    terraform apply
