@@ -8,9 +8,11 @@ locals {
   }
 
   # CI must pass allowed_ips. Locally, an empty list means "my current IP".
-  allowed_cidrs = length(var.allowed_ips) > 0 ? [
+  # The list is sensitive (it's someone's IP); how many entries it has isn't.
+  allowed_ip_count = nonsensitive(length(var.allowed_ips))
+  allowed_cidrs = sensitive(local.allowed_ip_count > 0 ? [
     for ip in var.allowed_ips : strcontains(ip, "/") ? ip : "${ip}/32"
-  ] : ["${trimspace(data.http.my_ip[0].response_body)}/32"]
+  ] : ["${trimspace(data.http.my_ip[0].response_body)}/32"])
 }
 
 provider "aws" {
@@ -31,7 +33,7 @@ provider "aws" {
 }
 
 data "http" "my_ip" {
-  count = length(var.allowed_ips) == 0 ? 1 : 0
+  count = local.allowed_ip_count == 0 ? 1 : 0
   url   = "https://checkip.amazonaws.com"
 
   lifecycle {

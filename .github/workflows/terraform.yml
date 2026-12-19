@@ -84,34 +84,40 @@ jobs:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
 
-      - name: Check ALLOWED_IPS is set
+      - name: Check the repo secrets are set
+        env:
+          ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
         run: |
-          if [ -z "$TF_VAR_allowed_ips" ]; then
-            echo '::error::Add the ALLOWED_IPS secret, e.g. ["203.0.113.10/32"]'
+          if [ -z "$ACCOUNT_ID" ] || [ -z "$TF_VAR_allowed_ips" ]; then
+            echo '::error::Add the AWS_ACCOUNT_ID and ALLOWED_IPS secrets (see README)'
             exit 1
           fi
 
       - uses: aws-actions/configure-aws-credentials@v5
         with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/secure-site-github-plan
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/secure-site-github-plan
           aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
 
       - name: terraform init
         run: >
           terraform init -input=false
-          -backend-config="bucket=tfstate-${{ vars.AWS_ACCOUNT_ID }}-${{ env.AWS_REGION }}"
+          -backend-config="bucket=tfstate-${{ secrets.AWS_ACCOUNT_ID }}-${{ env.AWS_REGION }}"
           -backend-config="region=${{ env.AWS_REGION }}"
 
       # -lock=false: a plan only reads, and the plan role can't write lock files.
       - name: terraform plan
         run: terraform plan -input=false -lock=false -no-color | tee plan.txt
 
+      # The repo is public: keep the account ID out of the summary too.
       - name: Add plan to the job summary
+        env:
+          ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
         run: |
           {
             echo "### Plan: ${{ matrix.environment }}"
             echo '```'
-            tail -c 60000 plan.txt
+            tail -c 60000 plan.txt | sed "s/$ACCOUNT_ID/<account-id>/g"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

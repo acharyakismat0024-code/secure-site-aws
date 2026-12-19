@@ -3,7 +3,8 @@ output "website_url" {
 }
 
 output "allowed_cidrs" {
-  value = local.allowed_cidrs
+  value     = local.allowed_cidrs
+  sensitive = true
 }
 
 output "cloudfront_distribution_id" {

@@ -93,13 +93,15 @@ this repo and the right GitHub environment:
 ### One-time setup
 
 1. Create an empty GitHub repo and push this project to it.
-2. Create the OIDC provider and roles:
+2. Put your repo name in `bootstrap/terraform.tfvars`
+   (`github_repo = "<your-user>/<repo>"`), then create the OIDC provider and roles:
    ```powershell
    cd bootstrap
-   terraform apply -var="github_repo=<your-user>/<repo>"
+   terraform apply
    ```
 3. In the repo's **Settings → Secrets and variables → Actions**:
-   - Variable `AWS_ACCOUNT_ID`: your 12-digit account ID (`terraform output account_id` in `bootstrap/`)
+   - Secret `AWS_ACCOUNT_ID`: your 12-digit account ID (`terraform output account_id` in `bootstrap/`).
+     A secret rather than a variable, so GitHub hides it in the public logs.
    - Secret `ALLOWED_IPS`: the IPs to allow, as a JSON list, e.g. `["203.0.113.10/32"]`
 4. In **Settings → Environments**, create `dev` and `prod`. On `prod`, add
    yourself under **Required reviewers**.

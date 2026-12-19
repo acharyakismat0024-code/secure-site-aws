@@ -148,7 +148,8 @@ data "aws_iam_policy_document" "deploy" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = ["envs/${each.key}/*"]
+      # env:/ is where Terraform looks for workspaces; it lists it on every run.
+      values = ["envs/${each.key}/*", "env:/*"]
     }
   }
 

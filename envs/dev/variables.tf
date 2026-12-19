@@ -21,6 +21,7 @@ variable "allowed_ips" {
   description = "IPv4 addresses or CIDRs allowed in. Empty = detect the IP of whoever runs Terraform."
   type        = list(string)
   default     = []
+  sensitive   = true # keeps the IP out of plan output and public CI logs
 }
 
 variable "price_class" {
