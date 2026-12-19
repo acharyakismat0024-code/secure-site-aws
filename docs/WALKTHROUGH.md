@@ -66,9 +66,15 @@ mentions as you read.
 
 **OIDC instead of AWS keys.** GitHub gives each job a short-lived signed
 token. AWS trusts GitHub's token issuer and checks the token's `sub` claim,
-e.g. `repo:you/secure-site:environment:prod`. Only then does it hand out the
-prod deploy role, for about an hour. There are no long-lived keys that could
-leak.
+e.g. `repo:<owner>@<owner-id>/secure-site-aws@<repo-id>:environment:prod`.
+Only then does it hand out the prod deploy role, for about an hour. There are
+no long-lived keys that could leak.
+
+The numeric IDs matter. If the repo were deleted and someone re-created one with
+the same name, it would get a new ID, and AWS would refuse it. The first
+pipeline run failed on exactly this: the roles expected the plain
+`repo:owner/name` format, while GitHub sent the ID format. CloudTrail showed
+the exact `sub` GitHub sent, and the trust policy was changed to match it.
 
 ## 5. IAM, role by role
 

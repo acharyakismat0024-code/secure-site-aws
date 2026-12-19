@@ -291,7 +291,7 @@
       <tr><td><code>&hellip;-github-deploy-prod</code></td><td>Jobs in GitHub's <code>prod</code> environment, after approval</td><td>The same, for <code>secure-site-prod-*</code></td><td>Touch dev</td></tr>
     </tbody>
   </table>
-  <p class="small muted" style="margin-top:5pt">AWS only gives GitHub a role if the OIDC token comes from this repository and the right GitHub environment (for example <code>repo:&lt;owner&gt;/&lt;repo&gt;:environment:prod</code>). The credentials last about an hour, and there are no long-lived keys to leak.</p>
+  <p class="small muted" style="margin-top:5pt">AWS only gives GitHub a role if the OIDC token comes from this repository and the right GitHub environment (for example <code>repo:&lt;owner&gt;@&lt;id&gt;/&lt;repo&gt;@&lt;id&gt;:environment:prod</code>). The numeric IDs mean a deleted and re-created repo with the same name can't get in. The credentials last about an hour, and there are no long-lived keys to leak.</p>
 </section>
 
 <section class="avoid-break">
