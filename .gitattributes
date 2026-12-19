@@ -1,0 +1,5 @@
+# Text files use LF on every OS, so a zip or upload built on Windows matches
+# the one GitHub Actions builds on Linux.
+* text=auto eol=lf
+*.png binary
+*.pdf binary

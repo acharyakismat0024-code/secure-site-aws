@@ -75,6 +75,10 @@ data "archive_file" "lambda" {
   type        = "zip"
   source_file = "${var.source_dir}/app.py"
   output_path = "${path.root}/.build/${var.name}-contact.zip"
+
+  # Windows and Linux give files different permissions. Fixing the mode means
+  # every machine builds the same zip, so Terraform only redeploys real changes.
+  output_file_mode = "0644"
 }
 
 resource "aws_lambda_function" "contact" {
