@@ -114,7 +114,7 @@
     <div><b>Date</b>19 December 2026</div>
     <div><b>Region</b>us-east-1</div>
     <div><b>Tooling</b>Terraform 1.17 &middot; AWS provider 6.75 &middot; Python</div>
-    <div><b>Status</b><span class="status">dev deployed and tested</span></div>
+    <div><b>Status</b><span class="status">dev deployed by the pipeline</span></div>
   </div>
 
   <div class="stats">
@@ -138,7 +138,7 @@
       <tr class="group"><td colspan="3">Mentor feedback</td></tr>
       <tr><td>Modularise the Terraform</td><td>Three modules: <code>static-site</code>, <code>waf-ip-allowlist</code>, <code>contact-api</code>.</td><td class="check">&#10003; Done</td></tr>
       <tr><td>Two environments, dev and prod</td><td>Same code in <code>envs/dev</code> and <code>envs/prod</code>; prod adds backups and deletion protection. Only dev is deployed, to save cost.</td><td class="check">&#10003; Done</td></tr>
-      <tr><td>CI/CD pipeline for Terraform</td><td>GitHub Actions, signing in to AWS with OIDC (no stored keys). Pull request: checks and a read-only plan. Merge: deploy dev and smoke test. Prod: manual run and approval. <span class="muted">Runs once the project is pushed to GitHub.</span></td><td class="ready">Ready to run</td></tr>
+      <tr><td>CI/CD pipeline for Terraform</td><td>GitHub Actions, signing in to AWS with OIDC (no stored keys). Pull request: checks and a read-only plan. Merge: deploy dev and smoke test. Prod: manual run and approval. Live on GitHub; dev now deploys on every push to <code>main</code>.</td><td class="check">&#10003; Done</td></tr>
       <tr><td>A form on the site</td><td>Contact form (name, email, message) with an error under each field and a hidden spam-trap field.</td><td class="check">&#10003; Done</td></tr>
       <tr><td>Serverless backend: API Gateway &rarr; Lambda &rarr; database</td><td>An HTTP API in API Gateway calls a Python Lambda function, which checks the input and saves messages to <b>DynamoDB</b>.</td><td class="check">&#10003; Done</td></tr>
       <tr><td>Manage IAM properly</td><td>The Lambda can only write to its one table, read its one secret and write its own logs. Each pipeline role only reaches its own environment.</td><td class="check">&#10003; Done</td></tr>
@@ -496,11 +496,15 @@ docs/WALKTHROUGH.md</div>
 
 <!-- ============================ PAGE 6 ============================ -->
 <section class="page-break avoid-break">
-  <h2>A bug found by testing the real deployment</h2>
+  <h2>Bugs found by running it for real</h2>
   <div class="note warn">
     <p><b>Symptom.</b> On the first deploy, the first real message returned HTTP 500. Every other test passed.</p>
     <p><b>Cause.</b> The Lambda logs showed a timeout, not a code error. At 128 MB, Lambda gets only a small share of CPU, and loading the AWS SDK on a cold start took about 4 of the 5 seconds allowed.</p>
     <p style="margin:0"><b>Fix.</b> 256 MB of memory, since CPU scales with memory. <code>boto3</code> is now imported at the top of the file, so it loads while the container starts, outside the request's time limit. The timeout is now 10 s. Result: 2.9 s for a cold start, under 1 s when warm. The unit tests mock AWS, so only a test against the live deployment could catch this.</p>
+  </div>
+  <div class="note" style="margin-top:6pt">
+    <p><b>Pipeline, first run.</b> AWS refused GitHub's sign-in. CloudTrail showed that GitHub's token names the repo with its numeric IDs (<code>repo:owner@id/repo@id:&hellip;</code>), not the plain <code>repo:owner/repo</code> the roles expected. The roles now trust that exact name, so even a re-created repo with the same name can't get in.</p>
+    <p style="margin:0"><b>Pipeline, second run.</b> It deployed, but it re-uploaded the Lambda although the code was unchanged: Windows and Linux zip files with different permissions. The zip's file mode is now fixed, so GitHub and a local PC build byte-identical zips. The next run planned no changes.</p>
   </div>
 </section>
 
@@ -521,7 +525,7 @@ docs/WALKTHROUGH.md</div>
 
 <section class="avoid-break">
   <h2>Possible next steps</h2>
-  <p>Push to GitHub and switch the pipeline on &middot; deploy prod through the approval step &middot; a custom domain with an ACM certificate &middot; WAF logging &middot; a permissions boundary for roles the pipeline creates &middot; CloudWatch alarms on Lambda errors &middot; an email or SNS notification when a message arrives.</p>
+  <p>Deploy prod through the approval step &middot; a custom domain with an ACM certificate &middot; WAF logging &middot; a permissions boundary for roles the pipeline creates &middot; CloudWatch alarms on Lambda errors &middot; an email or SNS notification when a message arrives.</p>
   <footer class="end">Infrastructure defined in Terraform; deployed, tested and documented on 19 December 2026.</footer>
 </section>
 
