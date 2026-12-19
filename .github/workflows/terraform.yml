@@ -1,0 +1,138 @@
+# Pull request -> checks + read-only plan for dev and prod
+# Push to main  -> checks + deploy dev
+# Manual run    -> checks + deploy the chosen environment (prod needs approval
+#                  if the GitHub "prod" environment has required reviewers)
+
+name: Terraform
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: "1.17.3"
+  AWS_REGION: us-east-1
+
+jobs:
+  checks:
+    name: Format, validate, unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: terraform validate
+        run: |
+          for dir in bootstrap envs/dev envs/prod; do
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Lambda unit tests
+        run: python -m unittest discover -s lambda/contact_form -v
+
+  plan:
+    name: Plan ${{ matrix.environment }}
+    if: github.event_name == 'pull_request'
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, prod]
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_allowed_ips: ${{ secrets.ALLOWED_IPS }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: envs/${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Check ALLOWED_IPS is set
+        run: |
+          if [ -z "$TF_VAR_allowed_ips" ]; then
+            echo '::error::Add the ALLOWED_IPS secret, e.g. ["203.0.113.10/32"]'
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/secure-site-github-plan
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: terraform init
+        run: >
+          terraform init -input=false
+          -backend-config="bucket=tfstate-${{ vars.AWS_ACCOUNT_ID }}-${{ env.AWS_REGION }}"
+          -backend-config="region=${{ env.AWS_REGION }}"
+
+      # -lock=false: a plan only reads, and the plan role can't write lock files.
+      - name: terraform plan
+        run: terraform plan -input=false -lock=false -no-color | tee plan.txt
+
+      - name: Add plan to the job summary
+        run: |
+          {
+            echo "### Plan: ${{ matrix.environment }}"
+            echo '```'
+            tail -c 60000 plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-dev:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'dev')
+    needs: checks
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+    secrets: inherit
+
+  deploy-prod:
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'prod'
+    needs: checks
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+    secrets: inherit

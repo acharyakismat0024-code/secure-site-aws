@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A private web app on AWS, built with Terraform: report v2</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :root {
+    --ink: #1c2430;
+    --muted: #5b6676;
+    --line: #dde2e8;
+    --panel: #f5f7fa;
+    --accent: #0e6e6a;
+    --accent-soft: #e3f1f0;
+    --ok: #17803d;
+    --ok-soft: #e6f4ea;
+    --bad: #b42318;
+    --bad-soft: #fdecea;
+    --wait: #8a5a00;
+    --wait-soft: #fdf3dc;
+  }
+  html { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.5; }
+  body { margin: 0; }
+  h1, h2, h3 { line-height: 1.2; margin: 0; }
+  h1 { font-size: 23pt; font-weight: 700; letter-spacing: -0.01em; }
+  h2 { font-size: 14pt; font-weight: 650; margin: 0 0 8pt; padding-top: 2pt; }
+  h3 { font-size: 10.5pt; font-weight: 650; margin: 0 0 3pt; }
+  p { margin: 0 0 7pt; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.4pt; }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+  section { margin-bottom: 12pt; }
+  .page-break { break-before: page; }
+  .avoid-break { break-inside: avoid; }
+  .muted { color: var(--muted); }
+  .small { font-size: 8.6pt; }
+
+  /* Cover */
+  .eyebrow { font-size: 8.5pt; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6pt; }
+  .lede { font-size: 10.5pt; color: var(--muted); margin: 6pt 0 10pt; max-width: 160mm; }
+  .meta { display: grid; grid-template-columns: 1.1fr 0.8fr 1.7fr 1.2fr; font-size: 9.4pt; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10pt; }
+  .meta div { padding: 7pt 9pt; border-right: 1px solid var(--line); }
+  .meta div:last-child { border-right: 0; }
+  .meta b { display: block; font-size: 7.6pt; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin-bottom: 1pt; }
+  .status { color: var(--ok); font-weight: 650; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7pt; margin-bottom: 4pt; }
+  .stat { background: var(--panel); border-radius: 6px; padding: 5pt 9pt; }
+  .stat b { display: block; font-size: 14pt; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .stat span { font-size: 8.2pt; color: var(--muted); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 7.8pt; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1.5px solid var(--ink); padding: 4pt 6pt; }
+  td { border-bottom: 1px solid var(--line); padding: 3pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  tr.group td { background: var(--panel); font-size: 7.8pt; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); padding-top: 5pt; }
+  td.check { white-space: nowrap; color: var(--ok); font-weight: 650; }
+  td.ready { white-space: nowrap; color: var(--wait); font-weight: 650; }
+  .pill { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 8pt; font-weight: 600; white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+
+  /* Diagrams */
+  figure { margin: 0; }
+  figcaption { font-size: 8.4pt; color: var(--muted); margin-top: 5pt; }
+  .diagram { border: 1px solid var(--line); border-radius: 6px; padding: 8pt 10pt; background: #fff; }
+  .diagram svg { display: block; width: 100%; margin: 0 auto; }
+
+  /* Cards */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 9pt; }
+  .cards.three { grid-template-columns: 1fr 1fr 1fr; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 9pt 10pt; break-inside: avoid; }
+  .card .num { display: inline-block; width: 16pt; height: 16pt; border-radius: 50%; background: var(--accent); color: #fff; font-size: 8pt; font-weight: 700; text-align: center; line-height: 16pt; margin-right: 5pt; }
+  .card ul { margin: 4pt 0 0; padding-left: 13pt; }
+  .card li { margin-bottom: 2pt; }
+  .card p { margin: 3pt 0 0; font-size: 9pt; }
+
+  ol.flow { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: 1fr 1fr; gap: 6pt 14pt; }
+  ol.flow li { counter-increment: step; position: relative; padding-left: 22pt; font-size: 9.2pt; }
+  ol.flow li::before { content: counter(step); position: absolute; left: 0; top: 1pt; width: 15pt; height: 15pt; border-radius: 50%; background: var(--accent); color: #fff; font-size: 7.8pt; font-weight: 700; text-align: center; line-height: 15pt; }
+
+  pre { background: #10161f; color: #e6edf3; border-radius: 6px; padding: 9pt 11pt; margin: 0; line-height: 1.45; white-space: pre; overflow: hidden; }
+  pre .c { color: #8b98a8; }
+  pre .k { color: #7cc4f8; }
+  pre .s { color: #a5d6a7; }
+
+  /* Screenshots */
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .browser { border: 1px solid #c9d0d8; border-radius: 7px; overflow: hidden; background: #fff; }
+  .browser .bar { display: flex; align-items: center; gap: 4px; background: #eef1f4; border-bottom: 1px solid #c9d0d8; padding: 5px 7px; }
+  .browser .dot { width: 7px; height: 7px; border-radius: 50%; background: #c3cad2; }
+  .browser .url { flex: 1; margin-left: 6px; background: #fff; border: 1px solid #d5dbe2; border-radius: 9px; font-size: 7.4pt; padding: 1px 8px; color: #33404f; font-family: "Cascadia Mono", Consolas, monospace; }
+  .browser img { display: block; width: 100%; }
+  .shot-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4pt; }
+  .shot-label h3 { margin: 0; }
+
+  .tree { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8pt 10pt; font-family: "Cascadia Mono", Consolas, monospace; font-size: 7.9pt; line-height: 1.45; white-space: pre; }
+  .tree .d { color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 6pt 9pt; border-radius: 0 5px 5px 0; font-size: 9pt; }
+  .note.warn { border-left-color: var(--wait); background: var(--wait-soft); }
+  footer.end { margin-top: 14pt; padding-top: 8pt; border-top: 1px solid var(--line); font-size: 8.4pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ============================ PAGE 1 ============================ -->
+<section>
+  <div class="eyebrow">Cloud infrastructure challenge &middot; Report, version 2</div>
+  <h1>A private web app on AWS, built with Terraform</h1>
+  <p class="lede">Version 1 put a static website on S3 and CloudFront, behind an AWS WAF firewall that lets in only one IP address. Version 2 follows mentor feedback. It adds a contact form with a serverless backend, reusable Terraform modules with dev and prod environments, and a GitHub Actions pipeline.</p>
+
+  <div class="meta">
+    <div><b>Date</b>19 December 2026</div>
+    <div><b>Region</b>us-east-1</div>
+    <div><b>Tooling</b>Terraform 1.17 &middot; AWS provider 6.75 &middot; Python</div>
+    <div><b>Status</b><span class="status">dev deployed and tested</span></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b>3</b><span>Terraform modules</span></div>
+    <div class="stat"><b>2</b><span>environments</span></div>
+    <div class="stat"><b>27</b><span>resources each</span></div>
+    <div class="stat"><b>15</b><span>live checks passed</span></div>
+    <div class="stat"><b>&asymp;$7.50</b><span>a month for dev</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Requirements and how each was met</h2>
+  <table>
+    <thead><tr><th style="width:26%">Requirement</th><th>How it was built</th><th style="width:10%">Result</th></tr></thead>
+    <tbody>
+      <tr class="group"><td colspan="3">Original challenge</td></tr>
+      <tr><td>Host the site in S3, behind CloudFront</td><td>Private S3 bucket, read only by CloudFront through Origin Access Control. HTTPS only, HTTP/2 and HTTP/3.</td><td class="check">&#10003; Done</td></tr>
+      <tr><td>Firewall: block the world except my IP</td><td>AWS WAF on CloudFront. The default action is <b>block</b>; one rule allows an IP set. It protects both the site and the form's API.</td><td class="check">&#10003; Done</td></tr>
+      <tr><td>Terraform, with state stored in S3</td><td>Everything is in Terraform. State lives in a versioned, encrypted S3 bucket with locking, one state file per environment.</td><td class="check">&#10003; Done</td></tr>
+      <tr class="group"><td colspan="3">Mentor feedback</td></tr>
+      <tr><td>Modularise the Terraform</td><td>Three modules: <code>static-site</code>, <code>waf-ip-allowlist</code>, <code>contact-api</code>.</td><td class="check">&#10003; Done</td></tr>
+      <tr><td>Two environments, dev and prod</td><td>Same code in <code>envs/dev</code> and <code>envs/prod</code>; prod adds backups and deletion protection. Only dev is deployed, to save cost.</td><td class="check">&#10003; Done</td></tr>
+      <tr><td>CI/CD pipeline for Terraform</td><td>GitHub Actions, signing in to AWS with OIDC (no stored keys). Pull request: checks and a read-only plan. Merge: deploy dev and smoke test. Prod: manual run and approval. <span class="muted">Runs once the project is pushed to GitHub.</span></td><td class="ready">Ready to run</td></tr>
+      <tr><td>A form on the site</td><td>Contact form (name, email, message) with an error under each field and a hidden spam-trap field.</td><td class="check">&#10003; Done</td></tr>
+      <tr><td>Serverless backend: API Gateway &rarr; Lambda &rarr; database</td><td>An HTTP API in API Gateway calls a Python Lambda function, which checks the input and saves messages to <b>DynamoDB</b>.</td><td class="check">&#10003; Done</td></tr>
+      <tr><td>Manage IAM properly</td><td>The Lambda can only write to its one table, read its one secret and write its own logs. Each pipeline role only reaches its own environment.</td><td class="check">&#10003; Done</td></tr>
+      <tr><td>Secrets Manager and KMS</td><td>A customer managed KMS key (rotation on) encrypts the table and the secret. Secrets Manager holds the secret that proves a request came through CloudFront.</td><td class="check">&#10003; Done</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================ PAGE 2 ============================ -->
+<section class="page-break avoid-break">
+  <h2>Architecture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 760 392" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, system-ui, sans-serif">
+      <defs>
+        <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1c2430"/></marker>
+        <marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#17803d"/></marker>
+        <marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b42318"/></marker>
+        <marker id="a-mute" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6676"/></marker>
+      </defs>
+
+      <!-- AWS boundary -->
+      <rect x="182" y="6" width="572" height="380" rx="10" fill="#f5f7fa" stroke="#dde2e8"/>
+      <text x="196" y="25" font-size="11" font-weight="600" fill="#5b6676" letter-spacing="0.6">AWS ACCOUNT &#183; one environment (dev shown)</text>
+
+      <!-- Visitors -->
+      <rect x="8" y="44" width="150" height="56" rx="8" fill="#fff" stroke="#17803d" stroke-width="1.5"/>
+      <text x="83" y="67" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2430">Your browser</text>
+      <text x="83" y="86" text-anchor="middle" font-size="11" fill="#5b6676">allowed IP</text>
+
+      <rect x="8" y="236" width="150" height="56" rx="8" fill="#fff" stroke="#b42318" stroke-width="1.5"/>
+      <text x="83" y="259" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2430">Anyone else</text>
+      <text x="83" y="278" text-anchor="middle" font-size="11" fill="#5b6676">any other IP</text>
+
+      <!-- WAF -->
+      <rect x="198" y="40" width="122" height="264" rx="8" fill="#fff" stroke="#0e6e6a" stroke-width="1.5"/>
+      <text x="259" y="66" text-anchor="middle" font-size="13" font-weight="700" fill="#0e6e6a">AWS WAF</text>
+      <text x="259" y="84" text-anchor="middle" font-size="11" fill="#5b6676">web ACL</text>
+      <line x1="212" y1="98" x2="306" y2="98" stroke="#dde2e8"/>
+      <text x="259" y="120" text-anchor="middle" font-size="11" fill="#1c2430">default: <tspan font-weight="700" fill="#b42318">BLOCK</tspan></text>
+      <text x="259" y="140" text-anchor="middle" font-size="11" fill="#1c2430">rule: <tspan font-weight="700" fill="#17803d">ALLOW</tspan></text>
+      <text x="259" y="156" text-anchor="middle" font-size="11" fill="#1c2430">your IP set</text>
+
+      <!-- 403 -->
+      <rect x="204" y="330" width="110" height="34" rx="17" fill="#fdecea" stroke="#b42318"/>
+      <text x="259" y="352" text-anchor="middle" font-size="12" font-weight="700" fill="#b42318">403 Forbidden</text>
+      <line x1="259" y1="304" x2="259" y2="327" stroke="#b42318" stroke-width="1.8" marker-end="url(#a-bad)"/>
+
+      <!-- CloudFront -->
+      <rect x="356" y="44" width="160" height="56" rx="8" fill="#fff" stroke="#1c2430" stroke-width="1.2"/>
+      <text x="436" y="67" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2430">CloudFront</text>
+      <text x="436" y="86" text-anchor="middle" font-size="11" fill="#5b6676">HTTPS &#183; one address</text>
+
+      <!-- S3 -->
+      <rect x="590" y="44" width="150" height="56" rx="8" fill="#fff" stroke="#1c2430" stroke-width="1.2"/>
+      <text x="665" y="67" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2430">S3 bucket</text>
+      <text x="665" y="86" text-anchor="middle" font-size="11" fill="#5b6676">private &#183; site files</text>
+      <text x="665" y="120" text-anchor="middle" font-size="10.5" fill="#b42318">direct access: 403</text>
+
+      <!-- API Gateway -->
+      <rect x="356" y="150" width="160" height="56" rx="8" fill="#fff" stroke="#1c2430" stroke-width="1.2"/>
+      <text x="436" y="173" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2430">API Gateway</text>
+      <text x="436" y="192" text-anchor="middle" font-size="11" fill="#5b6676">HTTP API &#183; throttled</text>
+      <text x="436" y="226" text-anchor="middle" font-size="10.5" fill="#b42318">direct call, no secret: 403</text>
+
+      <!-- Lambda -->
+      <rect x="590" y="150" width="150" height="56" rx="8" fill="#fff" stroke="#1c2430" stroke-width="1.2"/>
+      <text x="665" y="173" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2430">Lambda</text>
+      <text x="665" y="192" text-anchor="middle" font-size="11" fill="#5b6676">Python &#183; validates input</text>
+
+      <!-- Secrets Manager -->
+      <rect x="356" y="252" width="160" height="56" rx="8" fill="#fff" stroke="#1c2430" stroke-width="1.2"/>
+      <text x="436" y="275" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2430">Secrets Manager</text>
+      <text x="436" y="294" text-anchor="middle" font-size="11" fill="#5b6676">origin secret</text>
+
+      <!-- DynamoDB -->
+      <rect x="590" y="252" width="150" height="56" rx="8" fill="#fff" stroke="#1c2430" stroke-width="1.2"/>
+      <text x="665" y="275" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2430">DynamoDB</text>
+      <text x="665" y="294" text-anchor="middle" font-size="11" fill="#5b6676">messages table</text>
+
+      <!-- KMS -->
+      <rect x="476" y="334" width="150" height="38" rx="8" fill="#fff" stroke="#0e6e6a" stroke-width="1.5"/>
+      <text x="551" y="358" text-anchor="middle" font-size="12" font-weight="600" fill="#0e6e6a">KMS key (yours)</text>
+      <line x1="500" y1="334" x2="468" y2="310" stroke="#0e6e6a" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a-mute)"/>
+      <line x1="602" y1="334" x2="634" y2="310" stroke="#0e6e6a" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a-mute)"/>
+      <text x="551" y="326" text-anchor="middle" font-size="10" fill="#0e6e6a">encrypts</text>
+
+      <!-- Allowed lane -->
+      <line x1="158" y1="72" x2="196" y2="72" stroke="#17803d" stroke-width="1.8" marker-end="url(#a-ok)"/>
+      <line x1="320" y1="72" x2="354" y2="72" stroke="#17803d" stroke-width="1.8" marker-end="url(#a-ok)"/>
+      <text x="337" y="63" text-anchor="middle" font-size="10" fill="#17803d" font-weight="600">allow</text>
+      <line x1="516" y1="72" x2="588" y2="72" stroke="#1c2430" stroke-width="1.5" marker-end="url(#a-ink)"/>
+      <text x="552" y="63" text-anchor="middle" font-size="10" fill="#1c2430" font-weight="600">/*  (OAC)</text>
+
+      <!-- Blocked lane -->
+      <line x1="158" y1="264" x2="196" y2="264" stroke="#b42318" stroke-width="1.8" marker-end="url(#a-bad)"/>
+
+      <!-- API path -->
+      <line x1="436" y1="100" x2="436" y2="148" stroke="#1c2430" stroke-width="1.5" marker-end="url(#a-ink)"/>
+      <text x="444" y="120" font-size="10" fill="#1c2430" font-weight="600">/api/*</text>
+      <text x="444" y="133" font-size="10" fill="#5b6676">+ secret header</text>
+      <line x1="516" y1="178" x2="588" y2="178" stroke="#1c2430" stroke-width="1.5" marker-end="url(#a-ink)"/>
+      <line x1="665" y1="206" x2="665" y2="250" stroke="#1c2430" stroke-width="1.5" marker-end="url(#a-ink)"/>
+      <text x="672" y="232" font-size="10" fill="#1c2430" font-weight="600">PutItem</text>
+      <line x1="598" y1="206" x2="518" y2="256" stroke="#5b6676" stroke-width="1.3" marker-end="url(#a-mute)"/>
+      <text x="552" y="251" font-size="10" fill="#5b6676">reads</text>
+    </svg>
+    <figcaption>CloudFront is the only way in, for both the website and the form's API, so the WAF covers both. The S3 bucket only accepts requests from this CloudFront distribution. API Gateway has a public URL, but the Lambda refuses any request that doesn't carry the secret header CloudFront adds.</figcaption>
+  </figure>
+</section>
+
+<section class="avoid-break">
+  <h2>What happens when someone sends the form</h2>
+  <ol class="flow">
+    <li>The browser loads the page from CloudFront. First, the <b>WAF</b> checks the visitor's IP. Anyone not on the allow-list gets a 403 and nothing else runs.</li>
+    <li>The page posts the form as JSON to <code>/api/contact</code> on the <b>same address</b>. Because it's the same origin, no CORS setup is needed.</li>
+    <li>CloudFront sends <code>/api/*</code> to <b>API Gateway</b> instead of S3 and adds the secret <code>x-origin-verify</code> header.</li>
+    <li>The <b>Lambda</b> compares the header with the value in Secrets Manager, using a constant-time comparison. If they don't match, it returns 403.</li>
+    <li>It checks the input. It returns 400 with a message per field if something is wrong, and quietly drops the message if the spam trap is filled.</li>
+    <li>It saves the message to <b>DynamoDB</b> with a random id and a timestamp and returns 201. The page shows "Thanks". Only the message id is logged, never the person's details.</li>
+  </ol>
+</section>
+
+<section class="avoid-break">
+  <h2>Encryption and secrets</h2>
+  <div class="cards three">
+    <div class="card">
+      <h3>KMS key</h3>
+      <p>Customer managed, with yearly rotation on. It encrypts the DynamoDB table and the secret, so you control the key, who can use it, and its deletion window (7 days in dev, 30 in prod).</p>
+    </div>
+    <div class="card">
+      <h3>Secrets Manager</h3>
+      <p>Holds a random 40-character value generated by Terraform. CloudFront sends it as a header and the Lambda checks it. That stops anyone using API Gateway's public URL to get around the WAF.</p>
+    </div>
+    <div class="card">
+      <h3>Other safeguards</h3>
+      <p>API Gateway throttling (5 requests/s, burst 10) caps cost. Log groups have set retention. Input lengths are capped. Security headers (HSTS and others) are on every response.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ PAGE 3 ============================ -->
+<section class="page-break">
+  <h2>Security: who can do what (IAM)</h2>
+  <table>
+    <thead><tr><th style="width:24%">Role</th><th style="width:20%">Used by</th><th>Can do</th><th style="width:25%">Can't do</th></tr></thead>
+    <tbody>
+      <tr><td><code>&hellip;-contact-lambda</code></td><td>The Lambda function</td><td>Write to its one table, read its one secret, use the KMS key <i>only through</i> DynamoDB and Secrets Manager, write its own logs</td><td>Read messages, or touch any other table, secret or log group</td></tr>
+      <tr><td><code>&hellip;-github-plan</code></td><td>Pull requests</td><td>Read-only access to the account, to run <code>terraform plan</code></td><td>Change anything; read the messages table (explicit deny)</td></tr>
+      <tr><td><code>&hellip;-github-deploy-dev</code></td><td>Jobs in GitHub's <code>dev</code> environment</td><td>Manage <code>secure-site-dev-*</code> resources and the dev state file</td><td>Touch prod or its state; pass roles to anything but Lambda</td></tr>
+      <tr><td><code>&hellip;-github-deploy-prod</code></td><td>Jobs in GitHub's <code>prod</code> environment, after approval</td><td>The same, for <code>secure-site-prod-*</code></td><td>Touch dev</td></tr>
+    </tbody>
+  </table>
+  <p class="small muted" style="margin-top:5pt">AWS only gives GitHub a role if the OIDC token comes from this repository and the right GitHub environment (for example <code>repo:&lt;owner&gt;/&lt;repo&gt;:environment:prod</code>). The credentials last about an hour, and there are no long-lived keys to leak.</p>
+</section>
+
+<section class="avoid-break">
+  <h2>The Lambda's whole permission set</h2>
+<pre><span class="k">data</span> <span class="s">"aws_iam_policy_document"</span> <span class="s">"lambda"</span> {
+  statement {                                    <span class="c"># save messages, nothing else</span>
+    actions   = [<span class="s">"dynamodb:PutItem"</span>]
+    resources = [aws_dynamodb_table.messages.arn]
+  }
+  statement {                                    <span class="c"># read one secret</span>
+    actions   = [<span class="s">"secretsmanager:GetSecretValue"</span>]
+    resources = [aws_secretsmanager_secret.origin_verify.arn]
+  }
+  statement {                                    <span class="c"># use the key only through these two services</span>
+    actions   = [<span class="s">"kms:Decrypt"</span>, <span class="s">"kms:Encrypt"</span>, <span class="s">"kms:GenerateDataKey*"</span>, <span class="s">"kms:DescribeKey"</span>]
+    resources = [aws_kms_key.this.arn]
+    condition {
+      test     = <span class="s">"StringEquals"</span>
+      variable = <span class="s">"kms:ViaService"</span>
+      values   = [<span class="s">"dynamodb.us-east-1.amazonaws.com"</span>, <span class="s">"secretsmanager.us-east-1.amazonaws.com"</span>]
+    }
+  }
+  statement {                                    <span class="c"># its own log group only</span>
+    actions   = [<span class="s">"logs:CreateLogStream"</span>, <span class="s">"logs:PutLogEvents"</span>]
+    resources = [<span class="s">"${aws_cloudwatch_log_group.lambda.arn}:*"</span>]
+  }
+}</pre>
+</section>
+
+
+<!-- ============================ PAGE 4 ============================ -->
+<section class="page-break">
+  <h2>Modules and environments</h2>
+  <div class="two">
+<div class="tree">modules/
+  static-site/       <span class="d"># S3, CloudFront, /api/* route</span>
+  waf-ip-allowlist/  <span class="d"># WAF web ACL + IP set</span>
+  contact-api/       <span class="d"># API GW, Lambda, IAM, DynamoDB,</span>
+                     <span class="d">#   KMS, secret, logs</span>
+envs/
+  dev/   prod/       <span class="d"># call the modules; own state</span>
+bootstrap/           <span class="d"># state bucket + GitHub OIDC roles</span>
+lambda/contact_form/ <span class="d"># app.py + 11 unit tests</span>
+site/                <span class="d"># index.html, app.js, style.css</span>
+.github/workflows/   <span class="d"># terraform.yml, deploy.yml</span>
+deploy.ps1           <span class="d"># run an environment locally</span>
+docs/WALKTHROUGH.md</div>
+    <div>
+      <table class="small">
+        <thead><tr><th>Setting</th><th>dev</th><th>prod</th></tr></thead>
+        <tbody>
+          <tr><td>DynamoDB deletion protection</td><td>off</td><td>on</td></tr>
+          <tr><td>Point-in-time recovery</td><td>off</td><td>on</td></tr>
+          <tr><td>Log retention</td><td>7 days</td><td>90 days</td></tr>
+          <tr><td>KMS key deletion window</td><td>7 days</td><td>30 days</td></tr>
+          <tr><td>Secret recovery window</td><td>none</td><td>7 days</td></tr>
+          <tr><td>State file</td><td><code>envs/dev/&hellip;</code></td><td><code>envs/prod/&hellip;</code></td></tr>
+          <tr><td>Deployed by the pipeline</td><td>every merge</td><td>manual + approval</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted" style="margin-top:5pt">The two environments run the same code. Only <code>terraform.tfvars</code> differs, and every resource name includes the environment, so both can live in one account.</p>
+    </div>
+  </div>
+</section>
+
+<section class="avoid-break">
+  <h2>CI/CD pipeline (GitHub Actions)</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 760 196" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, system-ui, sans-serif">
+      <defs>
+        <marker id="p-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6676"/></marker>
+      </defs>
+      <g font-size="12">
+        <!-- Lane 1 -->
+        <rect x="6" y="8" width="160" height="50" rx="8" fill="#e3f1f0" stroke="#0e6e6a"/>
+        <text x="86" y="30" text-anchor="middle" font-weight="650" fill="#0e6e6a">Pull request</text>
+        <text x="86" y="47" text-anchor="middle" font-size="10.5" fill="#5b6676">to main</text>
+        <rect x="200" y="8" width="160" height="50" rx="8" fill="#fff" stroke="#1c2430"/>
+        <text x="280" y="30" text-anchor="middle" font-weight="600" fill="#1c2430">Checks</text>
+        <text x="280" y="47" text-anchor="middle" font-size="10.5" fill="#5b6676">fmt &#183; validate &#183; unit tests</text>
+        <rect x="394" y="8" width="160" height="50" rx="8" fill="#fff" stroke="#1c2430"/>
+        <text x="474" y="30" text-anchor="middle" font-weight="600" fill="#1c2430">Plan dev + prod</text>
+        <text x="474" y="47" text-anchor="middle" font-size="10.5" fill="#5b6676">read-only role</text>
+        <rect x="588" y="8" width="166" height="50" rx="8" fill="#fff" stroke="#1c2430"/>
+        <text x="671" y="30" text-anchor="middle" font-weight="600" fill="#1c2430">Plan in job summary</text>
+        <text x="671" y="47" text-anchor="middle" font-size="10.5" fill="#5b6676">reviewed before merge</text>
+
+        <!-- Lane 2 -->
+        <rect x="6" y="72" width="160" height="50" rx="8" fill="#e3f1f0" stroke="#0e6e6a"/>
+        <text x="86" y="94" text-anchor="middle" font-weight="650" fill="#0e6e6a">Merge to main</text>
+        <text x="86" y="111" text-anchor="middle" font-size="10.5" fill="#5b6676">automatic</text>
+        <rect x="200" y="72" width="160" height="50" rx="8" fill="#fff" stroke="#1c2430"/>
+        <text x="280" y="94" text-anchor="middle" font-weight="600" fill="#1c2430">Checks</text>
+        <text x="280" y="111" text-anchor="middle" font-size="10.5" fill="#5b6676">fmt &#183; validate &#183; unit tests</text>
+        <rect x="394" y="72" width="160" height="50" rx="8" fill="#fff" stroke="#1c2430"/>
+        <text x="474" y="94" text-anchor="middle" font-weight="600" fill="#1c2430">Deploy dev</text>
+        <text x="474" y="111" text-anchor="middle" font-size="10.5" fill="#5b6676">plan &#8594; apply &#8594; clear cache</text>
+        <rect x="588" y="72" width="166" height="50" rx="8" fill="#fff" stroke="#1c2430"/>
+        <text x="671" y="94" text-anchor="middle" font-weight="600" fill="#1c2430">Smoke test</text>
+        <text x="671" y="111" text-anchor="middle" font-size="10.5" fill="#5b6676">runner must get 403</text>
+
+        <!-- Lane 3 -->
+        <rect x="6" y="136" width="160" height="50" rx="8" fill="#e3f1f0" stroke="#0e6e6a"/>
+        <text x="86" y="158" text-anchor="middle" font-weight="650" fill="#0e6e6a">Run workflow: prod</text>
+        <text x="86" y="175" text-anchor="middle" font-size="10.5" fill="#5b6676">manual</text>
+        <rect x="200" y="136" width="160" height="50" rx="8" fill="#fff" stroke="#1c2430"/>
+        <text x="280" y="158" text-anchor="middle" font-weight="600" fill="#1c2430">Checks</text>
+        <text x="280" y="175" text-anchor="middle" font-size="10.5" fill="#5b6676">fmt &#183; validate &#183; unit tests</text>
+        <rect x="394" y="136" width="160" height="50" rx="8" fill="#fdf3dc" stroke="#8a5a00"/>
+        <text x="474" y="158" text-anchor="middle" font-weight="600" fill="#8a5a00">Reviewer approves</text>
+        <text x="474" y="175" text-anchor="middle" font-size="10.5" fill="#5b6676">GitHub environment rule</text>
+        <rect x="588" y="136" width="166" height="50" rx="8" fill="#fff" stroke="#1c2430"/>
+        <text x="671" y="158" text-anchor="middle" font-weight="600" fill="#1c2430">Deploy prod</text>
+        <text x="671" y="175" text-anchor="middle" font-size="10.5" fill="#5b6676">+ smoke test</text>
+      </g>
+      <g stroke="#5b6676" stroke-width="1.4" marker-end="url(#p-ink)">
+        <line x1="166" y1="33" x2="198" y2="33"/><line x1="360" y1="33" x2="392" y2="33"/><line x1="554" y1="33" x2="586" y2="33"/>
+        <line x1="166" y1="97" x2="198" y2="97"/><line x1="360" y1="97" x2="392" y2="97"/><line x1="554" y1="97" x2="586" y2="97"/>
+        <line x1="166" y1="161" x2="198" y2="161"/><line x1="360" y1="161" x2="392" y2="161"/><line x1="554" y1="161" x2="586" y2="161"/>
+      </g>
+    </svg>
+    <figcaption>The smoke test turns the firewall into an automatic check: the GitHub runner isn't on the allow-list, so a 403 from the live site proves the internet is blocked. Each environment deploys one job at a time.</figcaption>
+  </figure>
+</section>
+
+<section class="avoid-break">
+  <h2>Running it locally</h2>
+  <table>
+    <thead><tr><th style="width:42%">Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>.\deploy.ps1 dev</code></td><td>Signs in with <code>aws login</code> if needed (no stored keys). Creates the state bucket on first use, then plans, asks, applies, and clears the cache.</td></tr>
+      <tr><td><code>.\deploy.ps1 dev -PlanOnly</code></td><td>Shows what would change, changes nothing</td></tr>
+      <tr><td><code>.\deploy.ps1 dev -Destroy</code></td><td>Tears dev down after showing the plan</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================ PAGE 5 ============================ -->
+<section class="page-break">
+  <h2>Proof: tests on the live deployment</h2>
+  <p class="muted">All checks were run against the deployed dev environment on 19 December 2026.</p>
+  <table>
+    <thead><tr><th style="width:4%">#</th><th style="width:33%">Test</th><th>What happened</th><th style="width:9%">Result</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Open the site from the allowed IP</td><td>HTTP 200, the form loads.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>2</td><td>Open it over plain HTTP</td><td>HTTP 301 redirect to HTTPS.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>3</td><td>Open it from an IP that isn't allowed</td><td>HTTP 403 with the custom message. <span class="muted">Tested by switching the allow-list to the documentation address 203.0.113.10, then back.</span></td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>4</td><td>Send the form from an IP that isn't allowed</td><td>HTTP 403 from the WAF, so the API is behind the firewall too.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>5</td><td>Send a valid message</td><td>HTTP 201. The item is in DynamoDB with an id, timestamp, name, email and message.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>6</td><td>Send invalid input</td><td>HTTP 400 with an error per field, shown next to each field.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>7</td><td>Fill in the hidden spam-trap field</td><td>HTTP 200, but nothing is saved (item count unchanged).</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>8</td><td>Call API Gateway directly, skipping CloudFront and the WAF</td><td>HTTP 403 from the Lambda, with no header and with a guessed one.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>9</td><td>Request a file straight from S3</td><td>HTTP 403: the bucket isn't public.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>10</td><td>Encryption</td><td>The table and the secret use the customer managed KMS key; rotation is on.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>11</td><td>Lambda permissions</td><td>One inline policy (the four statements above); no AWS managed policies attached.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>12</td><td>Lambda unit tests</td><td>11 tests pass, with DynamoDB and Secrets Manager mocked.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>13</td><td>Code quality</td><td><code>terraform fmt -check</code> passes; <code>terraform validate</code> passes for bootstrap, dev and prod.</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>14</td><td>Plan again after deploying</td><td><code>No changes. Your infrastructure matches the configuration.</code></td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>15</td><td>First request after a cold start</td><td>Saved in 2.9 s end to end; warm requests under 1 s (see the fix below).</td><td><span class="pill ok">Pass</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="avoid-break">
+  <h2>What visitors see</h2>
+  <div class="shots">
+    <div>
+      <div class="shot-label"><h3>Invalid input</h3><span class="pill bad">HTTP 400</span></div>
+      <div class="browser">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://d1l9r8sha762eh.cloudfront.net</span></div>
+        <img src="img/form-errors.png" alt="The form showing an error under the email and message fields">
+      </div>
+    </div>
+    <div>
+      <div class="shot-label"><h3>Message sent</h3><span class="pill ok">HTTP 201</span></div>
+      <div class="browser">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://d1l9r8sha762eh.cloudfront.net</span></div>
+        <img src="img/form-sent.png" alt="The form after sending, showing Thanks, your message was sent">
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:9pt">
+    <div class="shot-label"><h3>From any other IP</h3><span class="pill bad">HTTP 403</span></div>
+    <div class="browser">
+      <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://d1l9r8sha762eh.cloudfront.net</span></div>
+      <img src="img/blocked-dev.png" alt="403 Forbidden: this site is only open to an allow-listed IP address.">
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:6pt">Screenshots of the live dev site. The blocked view was captured while the allow-list held a different address.</p>
+</section>
+
+<section class="avoid-break">
+  <h2>Saved in DynamoDB</h2>
+<pre><span class="c">$ aws dynamodb scan --table-name secure-site-dev-contact-messages \
+    --query 'Items[].[created_at.S,name.S,email.S]' --output text</span>
+2026-12-19T06:05:14+00:00   Test User      test@example.com
+2026-12-19T06:05:23+00:00   Second Test    second@example.com
+2026-12-19T06:06:09+00:00   Browser Test   browser-test@example.com
+2026-12-19T06:17:02+00:00   Report Test    report-test@example.com</pre>
+  <p class="small muted" style="margin-top:5pt">Four test messages: two sent with <code>curl</code>, two through the form in a browser. The spam-trap message isn't here, as intended.</p>
+</section>
+
+<!-- ============================ PAGE 6 ============================ -->
+<section class="page-break avoid-break">
+  <h2>A bug found by testing the real deployment</h2>
+  <div class="note warn">
+    <p><b>Symptom.</b> On the first deploy, the first real message returned HTTP 500. Every other test passed.</p>
+    <p><b>Cause.</b> The Lambda logs showed a timeout, not a code error. At 128 MB, Lambda gets only a small share of CPU, and loading the AWS SDK on a cold start took about 4 of the 5 seconds allowed.</p>
+    <p style="margin:0"><b>Fix.</b> 256 MB of memory, since CPU scales with memory. <code>boto3</code> is now imported at the top of the file, so it loads while the container starts, outside the request's time limit. The timeout is now 10 s. Result: 2.9 s for a cold start, under 1 s when warm. The unit tests mock AWS, so only a test against the live deployment could catch this.</p>
+  </div>
+</section>
+
+<section class="avoid-break">
+  <h2>Cost</h2>
+  <table>
+    <thead><tr><th>Item</th><th style="width:32%">Price (us-east-1)</th></tr></thead>
+    <tbody>
+      <tr><td>AWS WAF: web ACL ($5/month) + 1 rule ($1/month) + $0.60 per million requests</td><td>About $6 per month</td></tr>
+      <tr><td>KMS customer managed key</td><td>$1 per month</td></tr>
+      <tr><td>Secrets Manager secret</td><td>$0.40 per month</td></tr>
+      <tr><td>CloudFront, S3, API Gateway, Lambda, DynamoDB, CloudWatch Logs at this size</td><td>Free tier / a few cents</td></tr>
+      <tr><td><b>Total for dev</b></td><td><b>About $7.50 per month</b>, billed hourly</td></tr>
+    </tbody>
+  </table>
+  <p class="small muted" style="margin-top:5pt">Prod is fully defined in code but not deployed. Running it would add about the same again. The version 1 stack has been removed, so it costs nothing.</p>
+</section>
+
+<section class="avoid-break">
+  <h2>Possible next steps</h2>
+  <p>Push to GitHub and switch the pipeline on &middot; deploy prod through the approval step &middot; a custom domain with an ACM certificate &middot; WAF logging &middot; a permissions boundary for roles the pipeline creates &middot; CloudWatch alarms on Lambda errors &middot; an email or SNS notification when a message arrives.</p>
+  <footer class="end">Infrastructure defined in Terraform; deployed, tested and documented on 19 December 2026.</footer>
+</section>
+
+</body>
+</html>

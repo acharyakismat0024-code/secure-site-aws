@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Get in touch</h1>
+    <p class="intro">
+      Send a message and it's saved straight to the database.
+      This site is private: only allow-listed IP addresses can open it.
+    </p>
+
+    <form id="contact-form" novalidate>
+      <label for="name">Name</label>
+      <input id="name" name="name" autocomplete="name" maxlength="100" required>
+      <p class="error" id="name-error"></p>
+
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <p class="error" id="email-error"></p>
+
+      <label for="message">Message</label>
+      <textarea id="message" name="message" rows="6" maxlength="2000" required></textarea>
+      <p class="error" id="message-error"></p>
+
+      <!-- Spam trap: hidden from people, bots tend to fill it in. -->
+      <div class="trap" aria-hidden="true">
+        <label for="website">Website</label>
+        <input id="website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <button type="submit">Send message</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
