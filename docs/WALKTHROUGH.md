@@ -50,6 +50,10 @@ mentions as you read.
 - Each environment has its **own state file** in the S3 state bucket
   (`envs/dev/terraform.tfstate`, `envs/prod/terraform.tfstate`). Breaking dev
   can't touch prod's state.
+- `bootstrap/` (the state bucket and GitHub roles) keeps its state there too,
+  in `bootstrap/terraform.tfstate`. Its very first run can't, because the
+  bucket doesn't exist yet, so `deploy.ps1` starts it with local state and moves
+  it into the bucket straight after. Nothing important lives only on one PC.
 - Resource names include the environment, e.g. `secure-site-dev-contact`, so
   both can live in one AWS account side by side.
 

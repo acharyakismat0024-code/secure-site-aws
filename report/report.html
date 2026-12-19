@@ -134,7 +134,7 @@
       <tr class="group"><td colspan="3">Original challenge</td></tr>
       <tr><td>Host the site in S3, behind CloudFront</td><td>Private S3 bucket, read only by CloudFront through Origin Access Control. HTTPS only, HTTP/2 and HTTP/3.</td><td class="check">&#10003; Done</td></tr>
       <tr><td>Firewall: block the world except my IP</td><td>AWS WAF on CloudFront. The default action is <b>block</b>; one rule allows an IP set. It protects both the site and the form's API.</td><td class="check">&#10003; Done</td></tr>
-      <tr><td>Terraform, with state stored in S3</td><td>Everything is in Terraform. State lives in a versioned, encrypted S3 bucket with locking, one state file per environment.</td><td class="check">&#10003; Done</td></tr>
+      <tr><td>Terraform, with state stored in S3</td><td>Everything is in Terraform. State lives in a versioned, encrypted S3 bucket with locking: one state file per environment, plus one for the bucket and roles themselves.</td><td class="check">&#10003; Done</td></tr>
       <tr class="group"><td colspan="3">Mentor feedback</td></tr>
       <tr><td>Modularise the Terraform</td><td>Three modules: <code>static-site</code>, <code>waf-ip-allowlist</code>, <code>contact-api</code>.</td><td class="check">&#10003; Done</td></tr>
       <tr><td>Two environments, dev and prod</td><td>Same code in <code>envs/dev</code> and <code>envs/prod</code>; prod adds backups and deletion protection. Only dev is deployed, to save cost.</td><td class="check">&#10003; Done</td></tr>
@@ -422,7 +422,7 @@ docs/WALKTHROUGH.md</div>
   <table>
     <thead><tr><th style="width:42%">Command</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>.\deploy.ps1 dev</code></td><td>Signs in with <code>aws login</code> if needed (no stored keys). Creates the state bucket on first use, then plans, asks, applies, and clears the cache.</td></tr>
+      <tr><td><code>.\deploy.ps1 dev</code></td><td>Signs in with <code>aws login</code> if needed (no stored keys). Creates the state bucket on a new account (or finds it on a new PC), then plans, asks, applies, and clears the cache.</td></tr>
       <tr><td><code>.\deploy.ps1 dev -PlanOnly</code></td><td>Shows what would change, changes nothing</td></tr>
       <tr><td><code>.\deploy.ps1 dev -Destroy</code></td><td>Tears dev down after showing the plan</td></tr>
     </tbody>

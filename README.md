@@ -53,12 +53,16 @@ deploy.ps1            run an environment from your own machine
 
 Each environment has its own state file (`envs/<env>/terraform.tfstate` in the
 state bucket), its own resources (`secure-site-<env>-*`) and its own deploy role.
+`bootstrap/` keeps its state in the same bucket (`bootstrap/terraform.tfstate`),
+so no state lives only on one PC.
 
 ## Deploy from your machine
 
 Needs Terraform 1.11+ and the AWS CLI (`winget install Hashicorp.Terraform`,
 `winget install Amazon.AWSCLI`). The script signs you in with `aws login` if
-needed and creates the state bucket on the first run.
+needed. On a new account it creates the state bucket: that first run has to
+keep bootstrap's state locally (the bucket doesn't exist yet), then moves it into
+the bucket. On a new PC it finds the existing bucket.
 
 ```powershell
 .\deploy.ps1 dev              # plan, confirm, apply, clear the CloudFront cache
@@ -97,9 +101,11 @@ this repo and the right GitHub environment:
    and `github_repo_ids = { owner = <owner.id>, repo = <id> }`, both numbers from
    `https://api.github.com/repos/<your-user>/<repo>`. GitHub puts these IDs in each
    job's token, so a deleted and re-created repo with the same name can't deploy.
-   Then create the OIDC provider and roles:
+   Then create the OIDC provider and roles (after `.\deploy.ps1 dev` has made
+   the state bucket):
    ```powershell
    cd bootstrap
+   terraform init -backend-config=../envs/backend.hcl
    terraform apply
    ```
 3. In the repo's **Settings → Secrets and variables → Actions**:
@@ -134,5 +140,21 @@ The deploy job also smoke-tests the live site after every deploy.
 ```
 
 For prod, set `deletion_protection = false` in `envs/prod/terraform.tfvars` and
-apply first. The state bucket and GitHub roles live in `bootstrap/`
-(`terraform destroy` there, after all environments are gone).
+apply first.
+
+The state bucket and GitHub roles go last, after every environment is gone.
+Bootstrap's state is inside the bucket it would delete, so bring it back to
+this PC first:
+
+```powershell
+cd bootstrap
+terraform init -backend-config=../envs/backend.hcl   # connect to the state in S3
+@'
+terraform {
+  backend "local" {}
+}
+'@ | Set-Content backend_override.tf
+terraform init -migrate-state -force-copy            # copy it to this PC
+terraform destroy
+Remove-Item backend_override.tf, terraform.tfstate*
+```

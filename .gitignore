@@ -17,3 +17,6 @@ local.auto.tfvars
 # Python
 __pycache__/
 *.pyc
+
+# Temporary local backend for the first bootstrap run
+backend_override.tf

@@ -2,11 +2,20 @@
 #   - the S3 bucket that holds Terraform state for envs/dev and envs/prod
 #   - GitHub Actions access via OIDC (github.tf), once github_repo is set
 #
-# This config keeps its own small state locally: the bucket can't hold the
-# state of the run that creates it.
+# Its own state lives in the bucket it creates (bootstrap/terraform.tfstate),
+# next to the environments' state, so nothing important stays on one PC.
+# The very first run can't use a bucket that doesn't exist yet, so it starts
+# with local state and then moves it in (deploy.ps1 does this; see README).
 
 terraform {
   required_version = ">= 1.11.0"
+
+  # bucket and region come from envs/backend.hcl at init time.
+  backend "s3" {
+    key          = "bootstrap/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
 
   required_providers {
     aws = {
